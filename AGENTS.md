@@ -39,7 +39,7 @@ The 27B models need about 8 GB of disk and should have 32 GB of RAM; the 4B mode
 
 ## What to expect
 
-On an Arc B390 laptop (Xe3, 64 GB), Ternary Bonsai 2 27B PQ2_0 decoded at about 12.5 tokens/s on the GPU with an earlier OpenVINO nightly plus TernOCL. The CPU did 1.9 tokens/s. Other Intel GPUs have not been measured with this release; their numbers are what we most want.
+On an Arc B390 laptop (Xe3, 64 GB, driver 32.0.101.8860) with this release: Ternary Bonsai 2.5 27B PQ2_0 decodes at 12.2 tokens/s (load 30 s, first token about 650 ms) and 2 4B PQ2_0 at 70 tokens/s. Other Intel GPUs have not been measured with this release; their numbers are what we most want.
 
 ## Reporting
 

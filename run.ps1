@@ -38,13 +38,14 @@ $log    = New-Object System.Collections.Generic.List[string]
 function Say([string] $s) { Write-Host $s; $log.Add($s) }
 function Get-File([string] $url, [string] $dest) {
     # curl.exe ships with Windows 10+; resume and retry because large downloads can drop mid-transfer
-    & curl.exe -fL --retry 8 --retry-delay 5 --retry-all-errors -C - -o "$dest.part" $url
+    & curl.exe -fsSL --retry 8 --retry-delay 5 --retry-all-errors -C - -o "$dest.part" $url
     if ($LASTEXITCODE -ne 0) { throw "download failed ($LASTEXITCODE): $url" }
     Move-Item -Force "$dest.part" $dest
 }
 
 # 1. release wheels (gh is used when installed and logged in; plain HTTPS otherwise)
 $gh = Get-Command gh -ErrorAction SilentlyContinue
+if ($gh) { & gh auth status *> $null; if ($LASTEXITCODE -ne 0) { $gh = $null } }   # a logged-out gh cannot list releases
 if ($gh) {
     if ($Tag -eq 'latest') { $Tag = (& gh release list -R $Repo --limit 1 --json tagName --jq '.[0].tagName') }
     if (-not (Get-ChildItem "$Dir\wheels\*win_amd64.whl" -ErrorAction SilentlyContinue)) {
@@ -123,7 +124,7 @@ core = ov.Core()
 info = {"openvino": ov.get_version(), "genai": og.__version__ if hasattr(og, "__version__") else "?",
         "devices": {d: core.get_property(d, "FULL_DEVICE_NAME") for d in core.available_devices}}
 t0 = time.time()
-pipe = og.LLMPipeline(gguf, device)
+pipe = og.LLMPipeline(gguf, device, GGUF_READER="FRONTEND")  # the legacy GGUF reader cannot read these models
 info["load_s"] = round(time.time() - t0, 1)
 cfg = og.GenerationConfig(); cfg.max_new_tokens = n_new; cfg.do_sample = False
 prompts = ["Write a Python function that parses an ISO 8601 date string and returns a datetime, with tests.",

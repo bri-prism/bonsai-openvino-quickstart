@@ -28,7 +28,7 @@ STAMP=$(date +%Y%m%d-%H%M%S); REPORT="$DIR/results/report-$STAMP.md"
 say() { echo "$*" | tee -a "$REPORT"; }
 
 # 1. release wheels (Linux ones only)
-if command -v gh > /dev/null; then
+if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
   [ "$TAG" = latest ] && TAG=$(gh release list -R "$REPO" --limit 1 --json tagName --jq '.[0].tagName')
   ls "$DIR"/wheels/*linux*.whl > /dev/null 2>&1 || gh release download "$TAG" -R "$REPO" -p '*linux*.whl' -p SHA256SUMS -p MANIFEST.txt -D "$DIR/wheels" --clobber
 else
@@ -62,7 +62,7 @@ fi
 # 3. model
 GGUF="$DIR/models/$FILE"
 if [ ! -f "$GGUF" ] || ! echo "$SHA  $GGUF" | sha256sum -c --quiet - 2> /dev/null; then
-  echo "downloading $FILE"; curl -fL --retry 8 --retry-delay 5 --retry-all-errors -C - -o "$GGUF.part" "https://huggingface.co/$HF/resolve/main/$FILE"
+  echo "downloading $FILE"; curl -fsSL --retry 8 --retry-delay 5 --retry-all-errors -C - -o "$GGUF.part" "https://huggingface.co/$HF/resolve/main/$FILE"
   echo "$SHA  $GGUF.part" | sha256sum -c --quiet - || { rm -f "$GGUF.part"; echo "sha256 mismatch for $FILE"; exit 1; }
   mv "$GGUF.part" "$GGUF"
 fi
@@ -85,7 +85,7 @@ core = ov.Core()
 info = {"openvino": ov.get_version(), "genai": getattr(og, "__version__", "?"),
         "devices": {d: core.get_property(d, "FULL_DEVICE_NAME") for d in core.available_devices}}
 t0 = time.time()
-pipe = og.LLMPipeline(gguf, device)
+pipe = og.LLMPipeline(gguf, device, GGUF_READER="FRONTEND")  # the legacy GGUF reader cannot read these models
 info["load_s"] = round(time.time() - t0, 1)
 cfg = og.GenerationConfig(); cfg.max_new_tokens = n_new; cfg.do_sample = False
 prompts = ["Write a Python function that parses an ISO 8601 date string and returns a datetime, with tests.",
