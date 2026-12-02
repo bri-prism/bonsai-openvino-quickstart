@@ -7,7 +7,7 @@
 #   MODEL=2-4B-PQ2_0 DEVICE=GPU.1 bash run.sh
 #
 # Needs: Python 3.12, curl, sha256sum, the Intel GPU compute runtime (intel-opencl-icd / level-zero), and gh logged
-# in if the release repository is private.
+# in only if you point REPO at a private repository.
 set -euo pipefail
 MODEL="${MODEL:-2.5-27B-PQ2_0}"
 DEVICE="${DEVICE:-GPU}"
@@ -49,7 +49,7 @@ ls "$DIR"/wheels/*linux*.whl > /dev/null 2>&1 || { echo "release $TAG has no Lin
 (cd "$DIR/wheels" && grep 'linux' SHA256SUMS | sha256sum -c --quiet -)
 
 # 2. Python 3.12 environment
-PY=$(command -v python3.12 || true)
+PY=$(command -v python3.12 || (command -v uv > /dev/null && uv python find 3.12 2> /dev/null) || true)
 [ -n "$PY" ] || { python3 -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' && PY=$(command -v python3); }
 [ -n "$PY" ] || { echo "Python 3.12 not found"; exit 1; }
 VENV="$DIR/venv-$TAG"

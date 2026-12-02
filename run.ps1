@@ -43,7 +43,7 @@ function Get-File([string] $url, [string] $dest) {
     Move-Item -Force "$dest.part" $dest
 }
 
-# 1. release wheels (the repository may be private: then gh must be logged in with access to it)
+# 1. release wheels (gh is used when installed and logged in; plain HTTPS otherwise)
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($gh) {
     if ($Tag -eq 'latest') { $Tag = (& gh release list -R $Repo --limit 1 --json tagName --jq '.[0].tagName') }
@@ -68,11 +68,21 @@ foreach ($line in Get-Content "$Dir\wheels\SHA256SUMS") {
 }
 
 # 2. Python 3.12 environment (the wheels are cp312)
-$py = $null
-foreach ($cand in @(@('py', '-3.12'), @('python3.12'), @('python'))) {
-    try { $v = & $cand[0] $cand[1..9] -c 'import sys; print(sys.version_info[:2] == (3, 12))' 2>$null; if ($v -eq 'True') { $py = $cand; break } } catch {}
+function Test-Py312([string[]] $cmd) {
+    try { $v = & $cmd[0] $cmd[1..9] -c 'import sys; print(sys.version_info[:2] == (3, 12))' 2>$null; return $v -eq 'True' } catch { return $false }
 }
-if (-not $py) { throw 'Python 3.12 not found (install it from python.org, then re-run)' }
+$py = $null
+$cands = @(@('py', '-3.12'), @('python3.12'), @('python'))
+$uv = Get-Command uv -ErrorAction SilentlyContinue
+if ($uv) { $found = (& uv python find 3.12 2>$null); if ($found) { $cands += ,@($found) } }
+foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:ProgramFiles\Python312\python.exe")) { if (Test-Path $p) { $cands += ,@($p) } }
+foreach ($cand in $cands) { if (Test-Py312 $cand) { $py = $cand; break } }
+if (-not $py) { throw 'Python 3.12 not found. Install it from https://www.python.org/downloads/ (or: winget install Python.Python.3.12), then re-run.' }
+foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+    if (-not (Test-Path "$env:WINDIR\System32\$dll")) {
+        throw "$dll is missing. Install the Microsoft Visual C++ Redistributable (x64): https://aka.ms/vs/17/release/vc_redist.x64.exe, then re-run."
+    }
+}
 $venv = "$Dir\venv-$Tag"
 if (-not (Test-Path "$venv\Scripts\python.exe")) {
     & $py[0] $py[1..9] -m venv $venv
