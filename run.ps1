@@ -77,7 +77,11 @@ $py = $null
 $cands = @(@('py', '-3.12'), @('python3.12'), @('python'))
 if ($Python) { $cands = @(, @($Python)) + $cands }   # -Python <path to a 3.12 python.exe>
 $uv = Get-Command uv -ErrorAction SilentlyContinue
-if ($uv) { $found = (& uv python find 3.12 2>$null); if ($found) { $cands += ,@($found) } }
+if ($uv) {   # PS 5.1 + ErrorActionPreference Stop turns uv's stderr into a terminating error when no 3.12 is managed
+    $found = $null
+    try { $found = (& uv python find 3.12 2>$null) } catch { $found = $null }
+    if ($found) { $cands += ,@($found) }
+}
 foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:ProgramFiles\Python312\python.exe")) { if (Test-Path $p) { $cands += ,@($p) } }
 foreach ($cand in $cands) { if (Test-Py312 $cand) { $py = $cand; break } }
 if (-not $py) {
