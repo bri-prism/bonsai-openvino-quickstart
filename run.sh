@@ -55,7 +55,7 @@ for a in json.load(open(sys.argv[1]))["assets"]:
 PY
 fi
 ls "$DIR"/wheels/*linux*.whl > /dev/null 2>&1 || { echo "release $TAG has no Linux wheels (build it with linux-build, then re-run release)"; exit 1; }
-(cd "$DIR/wheels" && grep 'linux' SHA256SUMS | sha256sum -c --quiet -)
+(cd "$DIR/wheels" && grep -E 'linux.*\.whl$' SHA256SUMS | sha256sum -c --quiet -)   # only the wheels are downloaded
 
 # 2. Python 3.12 environment
 PY=$(command -v python3.12 || (command -v uv > /dev/null && uv python find 3.12 2> /dev/null) || true)
