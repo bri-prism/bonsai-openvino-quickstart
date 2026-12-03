@@ -18,6 +18,7 @@ param(
     [string] $Tag = 'latest',
     [string] $Repo = 'bri-prism/bonsai-openvino-quickstart',
     [int] $MaxNewTokens = 256,
+    [string] $Python = '',
     [string] $Dir = "$PSScriptRoot\work"
 )
 $ErrorActionPreference = 'Stop'
@@ -74,11 +75,25 @@ function Test-Py312([string[]] $cmd) {
 }
 $py = $null
 $cands = @(@('py', '-3.12'), @('python3.12'), @('python'))
+if ($Python) { $cands = @(, @($Python)) + $cands }   # -Python <path to a 3.12 python.exe>
 $uv = Get-Command uv -ErrorAction SilentlyContinue
 if ($uv) { $found = (& uv python find 3.12 2>$null); if ($found) { $cands += ,@($found) } }
 foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:ProgramFiles\Python312\python.exe")) { if (Test-Path $p) { $cands += ,@($p) } }
 foreach ($cand in $cands) { if (Test-Py312 $cand) { $py = $cand; break } }
-if (-not $py) { throw 'Python 3.12 not found. Install it from https://www.python.org/downloads/ (or: winget install Python.Python.3.12), then re-run.' }
+if (-not $py) {
+    # No Python 3.12 on this machine: use a private copy of the official python.org build from NuGet. It is a plain
+    # zip unpacked under work\, checked against a pinned SHA-256; nothing is installed system-wide.
+    $pkg = "$Dir\python312"
+    if (-not (Test-Path "$pkg\tools\python.exe")) {
+        Write-Host "Python 3.12 not found; downloading a private copy into $pkg"
+        Get-File 'https://www.nuget.org/api/v2/package/python/3.12.10' "$Dir\python312.zip"
+        $got = (Get-FileHash -Algorithm SHA256 "$Dir\python312.zip").Hash.ToLower()
+        if ($got -ne '0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8') { throw "sha256 mismatch for the Python 3.12.10 package: $got" }
+        Expand-Archive "$Dir\python312.zip" $pkg -Force
+    }
+    if (Test-Py312 @("$pkg\tools\python.exe")) { $py = @("$pkg\tools\python.exe") }
+}
+if (-not $py) { throw 'Python 3.12 not found and the private copy did not work. Install it from https://www.python.org/downloads/ or pass -Python <path to python.exe>, then re-run.' }
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
     if (-not (Test-Path "$env:WINDIR\System32\$dll")) {
         throw "$dll is missing. Install the Microsoft Visual C++ Redistributable (x64): https://aka.ms/vs/17/release/vc_redist.x64.exe, then re-run."

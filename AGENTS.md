@@ -4,7 +4,7 @@ A Prism OpenVINO release is a Windows x64 and Linux x64 build of OpenVINO and Op
 
 ## One command
 
-Windows x64, with an Intel Arc or Core Ultra GPU, a current Intel GPU driver and Python 3.12. The script finds Python 3.12 from the python.org installer (with or without the `py` launcher), `winget install Python.Python.3.12`, or `uv python install 3.12`; it also needs the Microsoft Visual C++ Redistributable (x64) and says so if it is missing:
+Windows x64, with an Intel Arc or Core Ultra GPU, a current Intel GPU driver and, optionally, Python 3.12: if the script finds none, it downloads a private copy of the python.org build under `work\`, checks it against a pinned SHA-256 and installs nothing system-wide (or pass `-Python <path to python.exe>`). The script finds Python 3.12 from the python.org installer (with or without the `py` launcher), `winget install Python.Python.3.12`, or `uv python install 3.12`; it also needs the Microsoft Visual C++ Redistributable (x64) and says so if it is missing:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File run.ps1
