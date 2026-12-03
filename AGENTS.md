@@ -52,3 +52,5 @@ Open an issue on this repository with the report file, and for a failure the `ge
 - Do not install these wheels into a system Python; use the script's virtual environment.
 - A failure is a result: keep the `.err` file and report it rather than trying flags until something passes.
 - Do not post on openvinotoolkit repositories about this build. Report here (issues) or to PrismML.
+
+Windows and Linux builds are published as separate releases: `run.ps1` picks the newest Windows release and `run.sh` the newest Linux one (tags ending in `-linux`). Linux builds are CI-built and not yet tested on Intel hardware.

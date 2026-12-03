@@ -29,11 +29,20 @@ say() { echo "$*" | tee -a "$REPORT"; }
 
 # 1. release wheels (Linux ones only)
 if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
-  [ "$TAG" = latest ] && TAG=$(gh release list -R "$REPO" --limit 1 --json tagName --jq '.[0].tagName')
+  [ "$TAG" = latest ] && TAG=$(gh release list -R "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^prism-ov-2.*-linux$' | head -n 1 || true)  # newest Linux Bonsai release; skips Windows, GLM and tool releases
+  [ -n "$TAG" ] || { echo "no Linux release found in $REPO"; exit 1; }
   ls "$DIR"/wheels/*linux*.whl > /dev/null 2>&1 || gh release download "$TAG" -R "$REPO" -p '*linux*.whl' -p SHA256SUMS -p MANIFEST.txt -D "$DIR/wheels" --clobber
 else
-  API=https://api.github.com/repos/$REPO/releases/latest; [ "$TAG" != latest ] && API=https://api.github.com/repos/$REPO/releases/tags/$TAG
-  curl -fsSL -A prism-ov-quickstart "$API" > "$DIR/release.json"
+  if [ "$TAG" = latest ]; then
+    # Windows and Linux are separate releases: take the newest Linux one, not GitHub's "latest"
+    curl -fsSL -A prism-ov-quickstart "https://api.github.com/repos/$REPO/releases?per_page=30" | python3 -c '
+import json, sys
+rels = [r for r in json.load(sys.stdin) if r["tag_name"].startswith("prism-ov-2") and r["tag_name"].endswith("-linux")]
+if not rels: sys.exit("no Linux release found")
+json.dump(rels[0], sys.stdout)' > "$DIR/release.json"
+  else
+    curl -fsSL -A prism-ov-quickstart "https://api.github.com/repos/$REPO/releases/tags/$TAG" > "$DIR/release.json"
+  fi
   TAG=$(python3 -c "import json;print(json.load(open('$DIR/release.json'))['tag_name'])")
   python3 - "$DIR/release.json" "$DIR/wheels" <<'PY'
 import json, os, sys, urllib.request

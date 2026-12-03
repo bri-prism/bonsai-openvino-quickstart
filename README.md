@@ -17,3 +17,5 @@ bash run.sh
 ```
 
 The full guide, for people and coding agents, is [AGENTS.md](AGENTS.md). Each release lists its exact OpenVINO base and pull requests in `MANIFEST.txt`.
+
+Windows and Linux builds are published as separate releases: `run.ps1` picks the newest Windows release and `run.sh` the newest Linux one (tags ending in `-linux`). Linux builds are CI-built and not yet tested on Intel hardware.

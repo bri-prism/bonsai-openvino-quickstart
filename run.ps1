@@ -48,14 +48,22 @@ function Get-File([string] $url, [string] $dest) {
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($gh) { & gh auth status *> $null; if ($LASTEXITCODE -ne 0) { $gh = $null } }   # a logged-out gh cannot list releases
 if ($gh) {
-    if ($Tag -eq 'latest') { $Tag = (& gh release list -R $Repo --limit 1 --json tagName --jq '.[0].tagName') }
+    if ($Tag -eq 'latest') { $Tag = (& gh release list -R $Repo --limit 30 --json tagName --jq '.[].tagName' | Where-Object { $_ -like 'prism-ov-2*' -and $_ -notlike '*-linux' } | Select-Object -First 1) }   # newest Windows Bonsai release (prism-ov-<date>-<sha>[-win]); skips Linux, GLM and tool releases
+    if (-not $Tag) { throw "no Windows release found in $Repo" }
     if (-not (Get-ChildItem "$Dir\wheels\*win_amd64.whl" -ErrorAction SilentlyContinue)) {
         & gh release download $Tag -R $Repo -p '*win_amd64.whl' -p 'SHA256SUMS' -p 'MANIFEST.txt' -D "$Dir\wheels" --clobber
         if ($LASTEXITCODE -ne 0) { throw "gh release download failed (logged in? access to $Repo?)" }
     }
 } else {
-    $api = if ($Tag -eq 'latest') { "https://api.github.com/repos/$Repo/releases/latest" } else { "https://api.github.com/repos/$Repo/releases/tags/$Tag" }
-    $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'prism-ov-quickstart' }
+    $hdr = @{ 'User-Agent' = 'prism-ov-quickstart' }
+    if ($Tag -eq 'latest') {
+        # Windows and Linux are separate releases: take the newest Windows one, not GitHub's "latest"
+        $all = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases?per_page=30" -Headers $hdr
+        $rel = $all | Where-Object { $_.tag_name -like 'prism-ov-2*' -and $_.tag_name -notlike '*-linux' } | Select-Object -First 1
+        if (-not $rel) { throw "no Windows release found in $Repo" }
+    } else {
+        $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/tags/$Tag" -Headers $hdr
+    }
     $Tag = $rel.tag_name
     foreach ($a in $rel.assets | Where-Object { $_.name -like '*win_amd64.whl' -or $_.name -in 'SHA256SUMS', 'MANIFEST.txt' }) {
         if (-not (Test-Path "$Dir\wheels\$($a.name)")) { Get-File $a.browser_download_url "$Dir\wheels\$($a.name)" }
