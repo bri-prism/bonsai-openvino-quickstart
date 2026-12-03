@@ -5,14 +5,14 @@ Prebuilt OpenVINO and OpenVINO GenAI with the open Bonsai pull requests applied,
 Windows:
 
 ```powershell
-curl.exe -fLO https://github.com/bri-prism/bonsai-openvino-quickstart/releases/latest/download/run.ps1
+curl.exe -fLO https://raw.githubusercontent.com/bri-prism/bonsai-openvino-quickstart/main/run.ps1
 powershell -ExecutionPolicy Bypass -File run.ps1
 ```
 
 Linux:
 
 ```sh
-curl -fLO https://github.com/bri-prism/bonsai-openvino-quickstart/releases/latest/download/run.sh
+curl -fLO https://raw.githubusercontent.com/bri-prism/bonsai-openvino-quickstart/main/run.sh
 bash run.sh
 ```
 
