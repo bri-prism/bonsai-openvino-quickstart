@@ -63,7 +63,13 @@ PY=$(command -v python3.12 || (command -v uv > /dev/null && uv python find 3.12 
 [ -n "$PY" ] || { echo "Python 3.12 not found"; exit 1; }
 VENV="$DIR/venv-$TAG"
 if [ ! -x "$VENV/bin/python" ]; then
-  "$PY" -m venv "$VENV"
+  # Ubuntu without python3.12-venv has no ensurepip, so plain venv fails; fall back to uv or virtualenv (user-level)
+  if ! "$PY" -m venv "$VENV" 2> /dev/null; then
+    rm -rf "$VENV"
+    if command -v uv > /dev/null; then uv venv -q --seed --python "$PY" "$VENV"
+    elif "$PY" -m virtualenv --version > /dev/null 2>&1; then "$PY" -m virtualenv -q "$VENV"
+    else echo "cannot create a Python 3.12 virtual environment: install python3.12-venv (apt) or uv (https://docs.astral.sh/uv/)"; exit 1; fi
+  fi
   "$VENV/bin/python" -m pip install -q --upgrade pip
   "$VENV/bin/python" -m pip install -q "$DIR"/wheels/*linux*.whl
 fi
